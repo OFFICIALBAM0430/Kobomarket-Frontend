@@ -153,7 +153,7 @@ export default function AdminDashboardPage() {
   }
 
   const isAdmin = user?.roles?.includes("admin");
-  const money = (kobo: string | number) => formatNaira(Number(kobo || 0) / 100);
+  const money = (kobo: string | number) => formatNaira(Number(kobo || 0));
   return <div className="admin-layout">
     <aside className="admin-sidebar">
       <Link href="/" className="brand admin-brand"><span className="brand-mark">K</span><span>Kobo<span className="brand-accent">Market</span></span></Link>
