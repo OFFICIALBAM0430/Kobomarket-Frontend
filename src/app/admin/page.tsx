@@ -16,10 +16,11 @@ type VendorStore = { _id: string; storeName: string; description?: string; statu
 type AdminProduct = { _id: string; name: string; category: string; priceKobo: number; stock: number; status: string; createdAt: string; store?: { storeName: string; status: string } };
 type AdminOrder = { id: number; reference: string; buyer_id: string; total_kobo: string; currency: string; status: string; created_at: string; buyer?: { firstName: string; lastName: string; email: string }; subOrders: Array<{ id: number; status: string; vendor_id: string }> };
 type AdminPayout = { id: number; user_id: string; amount_kobo: string; reference: string; status: string; created_at: string; vendor?: { firstName: string; lastName: string; email: string } };
+type AdminActivity = { _id: string; action: string; targetType: string; targetId: string; details?: Record<string, unknown>; createdAt: string; actor?: { firstName?: string; lastName?: string; email?: string } };
 type Dispute = { id: number; sub_order_id: number; order_id: number; buyer_id: string; vendor_id: string; reason: string; description: string; status: string; created_at: string };
 type PageResult<T> = { success: boolean; data: T[]; pagination?: { total: number; page: number; pages: number } };
 type Overview = { users: { total: number; active: number; suspended: number }; vendors: { total: number; pending: number; active: number }; products: { total: number; active: number }; orders: { total: number; active: number; grossSalesKobo: string }; payouts: { total: number; pending: number; paidAmountKobo: string }; openDisputes: number };
-type Section = "overview" | "vendors" | "products" | "users" | "orders" | "payouts" | "disputes";
+type Section = "overview" | "vendors" | "products" | "users" | "orders" | "payouts" | "disputes" | "activity";
 
 const sections: Array<{ id: Section; label: string; icon: typeof LayoutDashboard }> = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -28,7 +29,8 @@ const sections: Array<{ id: Section; label: string; icon: typeof LayoutDashboard
   { id: "users", label: "Customers & users", icon: Users },
   { id: "orders", label: "Orders", icon: ShoppingBag },
   { id: "payouts", label: "Payouts", icon: Banknote },
-  { id: "disputes", label: "Disputes", icon: AlertTriangle }
+  { id: "disputes", label: "Disputes", icon: AlertTriangle },
+  { id: "activity", label: "Activity log", icon: Activity }
 ];
 
 export default function AdminDashboardPage() {
@@ -42,6 +44,7 @@ export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [disputes, setDisputes] = useState<Dispute[]>([]);
+  const [activities, setActivities] = useState<AdminActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -59,7 +62,8 @@ export default function AdminDashboardPage() {
       apiRequest<PageResult<AdminUser>>("/admin/users?limit=100"),
       apiRequest<PageResult<AdminOrder>>("/admin/orders?limit=100"),
       apiRequest<PageResult<AdminPayout>>("/admin/payouts?limit=100"),
-      apiRequest<{ data: Dispute[] }>("/disputes/admin/open")
+      apiRequest<{ data: Dispute[] }>("/disputes/admin/open"),
+      apiRequest<PageResult<AdminActivity>>("/admin/activity?limit=100")
     ]);
     const failures: string[] = [];
     const apply = <T,>(index: number, setter: (value: T) => void, select: (result: any) => T) => {
@@ -74,6 +78,7 @@ export default function AdminDashboardPage() {
     apply(4, setOrders, result => result.data || []);
     apply(5, setPayouts, result => result.data || []);
     apply(6, setDisputes, result => result.data || []);
+    apply(7, setActivities, result => result.data || []);
     if (failures.length) setError([...new Set(failures)].join(" "));
     setLoading(false);
   }, []);
@@ -185,6 +190,7 @@ export default function AdminDashboardPage() {
         {section === "orders" && <section className="admin-panel"><div className="admin-panel-heading"><div><h3><ShoppingBag size={18}/> Customer orders</h3><p>Order status and fulfilment overview. Financial order changes remain in the controlled order workflow.</p></div><span className="admin-count">{orders.length} orders</span></div>{loading ? <div className="admin-empty">Loading orders…</div> : orders.length === 0 ? <div className="admin-empty">No orders yet.</div> : <div className="admin-record-list">{orders.map(order => <article className="admin-record" key={order.id}><div className="admin-record-main"><div className="admin-record-avatar"><ShoppingBag size={19}/></div><div><b>{order.reference}</b><span>{order.buyer ? `${order.buyer.firstName} ${order.buyer.lastName} · ${order.buyer.email}` : `Buyer ${order.buyer_id}`}</span><small>{new Date(order.created_at).toLocaleString()} · {order.subOrders.length} vendor sub-order(s)</small></div></div><div className="admin-record-end"><b>{money(order.total_kobo)}</b><span className="admin-state">{order.status}</span></div></article>)}</div>}</section>}
         {section === "payouts" && <section className="admin-panel"><div className="admin-panel-heading"><div><h3><Banknote size={18}/> Vendor payouts</h3><p>Monitor payout transfer states. This screen does not initiate or reverse transfers.</p></div><span className="admin-count">{payouts.length} payouts</span></div>{loading ? <div className="admin-empty">Loading payouts…</div> : payouts.length === 0 ? <div className="admin-empty">No payout requests yet.</div> : <div className="admin-record-list">{payouts.map(payout => <article className="admin-record" key={payout.id}><div className="admin-record-main"><div className="admin-record-avatar"><Banknote size={19}/></div><div><b>{payout.reference}</b><span>{payout.vendor ? `${payout.vendor.firstName} ${payout.vendor.lastName} · ${payout.vendor.email}` : `Vendor ${payout.user_id}`}</span><small>{new Date(payout.created_at).toLocaleString()}</small></div></div><div className="admin-record-end"><b>{money(payout.amount_kobo)}</b><span className="admin-state">{payout.status}</span></div></article>)}</div>}</section>}
         {section === "disputes" && <section className="admin-panel"><div className="admin-panel-heading"><div><h3><AlertTriangle size={18}/> Open disputes</h3><p>Review buyer disputes and submit a recorded resolution.</p></div><span className="admin-count">{disputes.length} open</span></div>{loading ? <div className="admin-empty"><Clock3/>Loading disputes…</div> : disputes.length === 0 ? <div className="admin-empty"><CheckCircle2/><b>No open disputes</b><span>There are currently no disputes awaiting review.</span></div> : <div className="admin-record-list">{disputes.map(dispute => <article className="admin-dispute" key={dispute.id}><div className="admin-dispute-meta"><b>Dispute #{dispute.id}</b><span>Order #{dispute.order_id} · Sub-order #{dispute.sub_order_id}</span><small>{new Date(dispute.created_at).toLocaleString()}</small></div><p className="admin-dispute-reason"><b>{dispute.reason}</b><br/>{dispute.description}</p><form className="admin-resolution-form" onSubmit={event => void resolveDispute(event,dispute)}><label>Resolution<select value={resolution[dispute.id] || "rejected"} onChange={event=>setResolution(current=>({...current,[dispute.id]:event.target.value}))}><option value="rejected">Reject dispute (release escrow)</option><option value="full_refund">Full refund to buyer</option><option value="partial_refund">Partial refund</option></select></label>{resolution[dispute.id] === "partial_refund" && <label>Refund amount (kobo)<input type="number" min="1" step="1" required value={refunds[dispute.id] || ""} onChange={event=>setRefunds(current=>({...current,[dispute.id]:event.target.value}))} placeholder="e.g. 500000"/></label>}<label>Admin note<input value={notes[dispute.id] || ""} onChange={event=>setNotes(current=>({...current,[dispute.id]:event.target.value}))} placeholder="Reasoning for the audit trail"/></label><button className="admin-action approve" disabled={busyId === dispute.id}>{busyId === dispute.id ? "Submitting…" : "Confirm resolution"} <ChevronRight size={14}/></button></form></article>)}</div>}</section>}
+        {section === "activity" && <section className="admin-panel"><div className="admin-panel-heading"><div><h3><Activity size={18}/> Administrator activity log</h3><p>Recorded moderation and account actions, newest first.</p></div><span className="admin-count">{activities.length} events</span></div>{loading ? <div className="admin-empty">Loading activity…</div> : activities.length === 0 ? <div className="admin-empty"><Activity/><b>No administrator activity recorded yet</b><span>Future account and product moderation actions will appear here.</span></div> : <div className="admin-record-list">{activities.map(entry => <article className="admin-record" key={entry._id}><div className="admin-record-main"><div className="admin-record-avatar"><ShieldCheck size={19}/></div><div><b>{entry.action.replaceAll(".", " ").replaceAll("_", " ")}</b><span>{entry.actor ? `${entry.actor.firstName || ""} ${entry.actor.lastName || ""} · ${entry.actor.email || ""}` : "Administrator"} · {entry.targetType} #{entry.targetId}</span><small>{new Date(entry.createdAt).toLocaleString()}{typeof entry.details?.reason === "string" ? ` · Reason: ${entry.details.reason}` : ""}</small></div></div><span className="admin-state">{entry.targetType}</span></article>)}</div>}</section>}
         <section className="admin-notice"><WalletCards size={19}/><div><b>Financial safety controls</b><p>Order and payout data is read-only in this dashboard. Refunds are processed only through the dispute ledger workflow; payout transfers and reversals are not triggered from this screen.</p></div></section>
       </>}
       <footer className="admin-footer">KoboMarket Admin · Secure operations console</footer>
