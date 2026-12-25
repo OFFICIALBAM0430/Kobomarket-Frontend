@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Package, WalletCards, Store, LogOut, UserRound } from "lucide-react";
+import { Package, WalletCards, Store, LogOut, UserRound, ShieldCheck } from "lucide-react";
 import { apiRequest } from "@/lib/client-api";
 type User={firstName?:string;roles?:string[];email?:string};
 export default function AccountPage(){
@@ -13,6 +13,7 @@ export default function AccountPage(){
     <Link href="/orders" className="account-tile"><Package/><b>My orders</b><span>View purchases and delivery updates.</span></Link>
     <Link href="/wallet" className="account-tile"><WalletCards/><b>My wallet</b><span>Check your balance and transactions.</span></Link>
     <Link href="/sell" className="account-tile"><Store/><b>Vendor centre</b><span>Start or manage your vendor store.</span></Link>
+    {user?.roles?.includes("admin") && <Link href="/admin" className="account-tile"><ShieldCheck/><b>Admin dashboard</b><span>Manage marketplace operations and vendor approvals.</span></Link>}
     <div className="account-tile"><UserRound/><b>Account profile</b><span>{user?.email||"Your account details"}</span></div>
   </div><button onClick={logout} className="account-logout"><LogOut size={16}/> Log out</button></section>;
 }
