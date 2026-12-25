@@ -2,6 +2,10 @@ import Link from "next/link";
 import { ArrowRight, ShieldCheck, Store, Truck, WalletCards } from "lucide-react";
 import { getProducts } from "@/lib/api";
 import { ProductCard } from "@/components/product-card";
+
+// Product data is fetched with cache: "no-store", so this page must render per request.
+export const dynamic = "force-dynamic";
+
 const categoryTiles = [
   { name: "Fashion & Style", detail: "Everyday looks, made yours", icon: "✳", tone: "peach", href: "/products?category=fashion" },
   { name: "Electronics", detail: "Tech for the way you live", icon: "⌁", tone: "blue", href: "/products?category=electronics" },
